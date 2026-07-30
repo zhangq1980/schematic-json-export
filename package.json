@@ -1,6 +1,6 @@
 {
 	"name": "schematic-json-export",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"description": "嘉立创EDA专业版插件：一键导出当前原理图为结构化 JSON。只读不改图，精简可靠，方便 AI 审图与外部工具分析。",
 	"author": "qzzq2002",
 	"license": "Apache-2.0",

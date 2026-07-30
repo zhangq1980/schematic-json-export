@@ -3,7 +3,7 @@
 	"uuid": "3b524069e79e4d3eb875876caf2fcce4",
 	"displayName": "原理图 JSON 导出",
 	"description": "一键导出当前原理图为结构化 JSON。精简/完整双模式，统计未接脚与问题，只读不改图，可离线使用。适合 AI 审图、网表核对与外部工具分析。",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"publisher": "qzzq2002",
 	"author": "qzzq2002",
 	"license": "Apache-2.0",
