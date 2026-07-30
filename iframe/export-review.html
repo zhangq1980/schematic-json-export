@@ -1,0 +1,561 @@
+﻿<!doctype html>
+<html lang="zh-Hans">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>导出原理图 JSON</title>
+	<link rel="stylesheet" href="./theme.css" />
+	<style>
+		body { height: 100%; }
+		.wrap {
+			display: flex;
+			flex-direction: column;
+			height: 100vh;
+			padding: 12px;
+			gap: 10px;
+		}
+		.header {
+			background: var(--header);
+			border: 1px solid var(--line);
+			border-radius: var(--radius);
+			padding: 12px;
+			display: flex;
+			justify-content: space-between;
+			align-items: flex-start;
+			gap: 12px;
+		}
+		.header h1 { margin: 0; font-size: 15px; }
+		.header .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+		.header .hint-box { color: var(--muted); max-width: 280px; text-align: right; font-size: 12px; line-height: 1.45; }
+		.header .hint-box code {
+			background: #eef2f7;
+			padding: 1px 5px;
+			border-radius: 4px;
+			color: var(--text);
+		}
+		.card {
+			padding: 12px;
+		}
+		.row {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8px;
+			align-items: center;
+		}
+		.mode-group label {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			padding: 6px 10px;
+			border: 1px solid var(--line);
+			border-radius: 6px;
+			cursor: pointer;
+			user-select: none;
+			background: #fff;
+		}
+		.mode-group label.active {
+			border-color: #9bbcff;
+			background: #e7f0ff;
+			color: #174ea6;
+			font-weight: 600;
+		}
+		.mode-group input { accent-color: var(--blue); }
+		#btnGenerate { /* primary */ }
+		.progress-wrap { margin-top: 10px; }
+		.progress-track {
+			height: 8px;
+			background: #e8ebef;
+			border-radius: 999px;
+			overflow: hidden;
+		}
+		.progress-bar {
+			height: 100%;
+			width: 0%;
+			background: linear-gradient(90deg, var(--blue), var(--green));
+			border-radius: 999px;
+			transition: width 0.25s ease;
+		}
+		.progress-bar.indeterminate {
+			width: 35% !important;
+			animation: slide 1.2s ease-in-out infinite;
+		}
+		@keyframes slide {
+			0% { transform: translateX(-120%); }
+			100% { transform: translateX(320%); }
+		}
+		.progress-meta {
+			display: flex;
+			justify-content: space-between;
+			margin-top: 6px;
+			color: var(--muted);
+			font-size: 11px;
+		}
+		.summary {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+			gap: 8px;
+			margin-top: 10px;
+		}
+		.stat {
+			background: #f8fafc;
+			border: 1px solid var(--line);
+			border-radius: 6px;
+			padding: 8px;
+			text-align: center;
+		}
+		.stat .n { font-size: 16px; font-weight: 700; color: var(--text); }
+		.stat .l { font-size: 11px; color: var(--muted); margin-top: 2px; }
+		.stat.warn .n { color: var(--orange); }
+		.stat.err .n { color: var(--red); }
+		.stat.ok .n { color: var(--green); }
+		.status-box {
+			margin-top: 8px;
+			padding: 8px 10px;
+			border-radius: 6px;
+			background: #f8fafc;
+			border: 1px solid var(--line);
+			color: var(--muted);
+			min-height: 36px;
+			line-height: 1.45;
+			white-space: pre-wrap;
+		}
+		.status-box.busy { border-color: #bfdbfe; background: #eff6ff; color: #1e3a8a; }
+		.status-box.ok { border-color: #abefc6; background: #ecfdf3; color: #027a48; }
+		.status-box.error { border-color: #fecdca; background: #fef3f2; color: #b42318; }
+		.preview-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+		.preview-card .toolbar {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			margin-bottom: 8px;
+			gap: 8px;
+		}
+		.preview-card .toolbar .hint { color: var(--muted); font-size: 12px; }
+		#preview {
+			flex: 1;
+			min-height: 180px;
+			width: 100%;
+			resize: none;
+			border: 1px solid var(--line);
+			border-radius: 6px;
+			padding: 10px 12px;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+			font-size: 11.5px;
+			line-height: 1.45;
+			background: #0f172a;
+			color: #e2e8f0;
+			outline: none;
+		}
+		.hint-box {
+			font-size: 12px;
+			color: var(--muted);
+			line-height: 1.5;
+		}
+		.hint-box code {
+			background: #eef2f7;
+			padding: 1px 5px;
+			border-radius: 4px;
+			color: var(--text);
+		}
+	</style>
+</head>
+<body>
+	<div class="wrap">
+		<div class="header">
+			<div>
+				<h1 id="pageTitle">导出原理图 JSON</h1>
+				<div class="sub" id="runtimeLabel">一键导出当前原理图结构化 JSON · 只读不改图</div>
+			</div>
+			<div class="hint-box" style="max-width:280px; text-align:right;">本地导出 · 可离线使用<br><code>复制 / 下载</code><div id="kindHint" style="margin-top:4px;opacity:.85;"></div>
+			</div>
+		</div>
+
+		<div class="card">
+			<div class="row" style="justify-content:space-between;">
+				<div class="mode-group row" id="modeGroup">
+					<label class="active" data-mode="lite">
+						<input type="radio" name="mode" value="lite" checked />
+						精简（推荐）
+					</label>
+					<label data-mode="full">
+						<input type="radio" name="mode" value="full" />
+						完整（排错）
+					</label>
+				</div>
+				<div class="row">
+					<button id="btnGenerate" class="primary" type="button">开始导出</button>
+					<button id="btnCopy" class="secondary" type="button" disabled>复制 JSON</button>
+					<button id="btnSave" type="button" disabled>下载文件</button>
+				</div>
+			</div>
+
+			<div class="progress-wrap">
+				<div class="progress-track">
+					<div class="progress-bar" id="progressBar"></div>
+				</div>
+				<div class="progress-meta">
+					<span id="progressStage">等待开始…</span>
+					<span id="progressPct">0%</span>
+				</div>
+			</div>
+
+			<div class="summary" id="summaryGrid">
+				<div class="stat"><div class="n" id="sComp">-</div><div class="l">元件</div></div>
+				<div class="stat"><div class="n" id="sNets">-</div><div class="l">网络</div></div>
+				<div class="stat"><div class="n" id="sPins">-</div><div class="l">引脚</div></div>
+				<div class="stat warn"><div class="n" id="sUnconn">-</div><div class="l">未接脚</div></div>
+				<div class="stat err"><div class="n" id="sIssues">-</div><div class="l">问题</div></div>
+				<div class="stat ok"><div class="n" id="sSize">-</div><div class="l">体积</div></div>
+			</div>
+
+			<div class="status-box" id="statusBox">选模式 → 开始导出 → 复制或下载。过程中请勿关闭窗口。</div>
+		</div>
+
+		<div class="card preview-card">
+			<div class="toolbar">
+				<strong>JSON 预览</strong>
+				<span class="hint" id="fileHint">尚未生成</span>
+			</div>
+			<textarea id="preview" readonly placeholder="导出完成后显示 JSON，可复制到剪贴板或下载为文件。"></textarea>
+			<div class="hint-box" style="margin-top:8px;">
+				<strong>精简（推荐）</strong>：元件 / 引脚 / 按网络汇总连接 / 未接脚与问题，体积小、够用。
+				<strong>完整</strong>：额外含导线坐标与网表文本，仅排错时使用。只读导出，不修改原理图。
+			</div>
+		</div>
+	</div>
+
+	<script>
+		const TO_MAIN = "schematic-json-export-frame";
+		const FROM_MAIN = "schematic-json-export-main";
+		const MODE_KEY = "schematic-json-export.mode.v1";
+		const RPC_TOPIC = "schematic-json-export.iframe.rpc.v1";
+
+		let content = "";
+		let filename = "";
+		let busy = false;
+		let pollTimer = null;
+
+		const els = {
+			btnGenerate: document.getElementById("btnGenerate"),
+			btnCopy: document.getElementById("btnCopy"),
+			btnSave: document.getElementById("btnSave"),
+			progressBar: document.getElementById("progressBar"),
+			progressStage: document.getElementById("progressStage"),
+			progressPct: document.getElementById("progressPct"),
+			statusBox: document.getElementById("statusBox"),
+			preview: document.getElementById("preview"),
+			fileHint: document.getElementById("fileHint"),
+			runtimeLabel: document.getElementById("runtimeLabel"),
+			sComp: document.getElementById("sComp"),
+			sNets: document.getElementById("sNets"),
+			sPins: document.getElementById("sPins"),
+			sUnconn: document.getElementById("sUnconn"),
+			sIssues: document.getElementById("sIssues"),
+			sSize: document.getElementById("sSize"),
+		};
+
+		function getEdaApi() {
+			try { return window.eda || (window.parent && window.parent.eda) || null; } catch (_) { return null; }
+		}
+
+		async function rpc(action, payload) {
+			const message = Object.assign({ source: TO_MAIN, action: action }, payload || {});
+			try {
+				const api = getEdaApi();
+				const bus = api && api.sys_MessageBus;
+				if (bus && typeof bus.rpcCallPublic === "function") {
+					return await bus.rpcCallPublic(RPC_TOPIC, message, 120000);
+				}
+			} catch (err) {
+				console.warn("[export-review] rpc failed", action, err);
+			}
+			// Fallback: one-way postMessage (no return value)
+			try { window.parent.postMessage(message, "*"); } catch (_) {}
+			return null;
+		}
+
+		function getMode() {
+			const checked = document.querySelector('input[name="mode"]:checked');
+			return checked && checked.value === "full" ? "full" : "lite";
+		}
+
+		function setMode(mode) {
+			const value = mode === "full" ? "full" : "lite";
+			document.querySelectorAll('input[name="mode"]').forEach(function (input) {
+				input.checked = input.value === value;
+				var label = input.closest("label");
+				if (label) label.classList.toggle("active", input.value === value);
+			});
+			try { localStorage.setItem(MODE_KEY, value); } catch (_) {}
+		}
+
+		function setProgress(percent, stage, indeterminate) {
+			var p = Math.max(0, Math.min(100, Number(percent) || 0));
+			els.progressBar.classList.toggle("indeterminate", !!indeterminate && p < 100);
+			els.progressBar.style.width = (indeterminate && p < 100 ? Math.max(18, p) : p) + "%";
+			els.progressPct.textContent = Math.round(p) + "%";
+			if (stage) els.progressStage.textContent = stage;
+		}
+
+		function setStatus(text, level) {
+			els.statusBox.textContent = text || "";
+			els.statusBox.className = "status-box" + (level ? " " + level : "");
+		}
+
+		function formatBytes(n) {
+			var size = Number(n) || 0;
+			if (size < 1024) return size + " B";
+			if (size < 1024 * 1024) return (size / 1024).toFixed(1) + " KB";
+			return (size / (1024 * 1024)).toFixed(2) + " MB";
+		}
+
+		function applySummary(summary) {
+			var s = summary || {};
+			els.sComp.textContent = s.components != null ? s.components : "-";
+			els.sNets.textContent = s.nets != null ? s.nets : (s.namedNets != null ? s.namedNets : "-");
+			els.sPins.textContent = s.pins != null ? s.pins : "-";
+			els.sUnconn.textContent = s.unconnectedPins != null ? s.unconnectedPins : (s.unconnectedComponentPads != null ? s.unconnectedComponentPads : (s.unconnected != null ? s.unconnected : "-"));
+			els.sIssues.textContent = s.issues != null ? s.issues : (s.problemCount != null ? s.problemCount : "-");
+			els.sSize.textContent = content ? formatBytes(content.length) : "-";
+		}
+
+		function stopPoll() {
+			if (pollTimer) {
+				clearInterval(pollTimer);
+				pollTimer = null;
+			}
+		}
+
+		function setButtons() {
+			els.btnGenerate.disabled = busy;
+			els.btnCopy.disabled = busy || !content;
+			els.btnSave.disabled = busy || !content;
+			document.querySelectorAll('input[name="mode"]').forEach(function (input) {
+				input.disabled = false;
+			});
+		}
+
+		function applyExportKind(kind, title, subtitle) {
+			window.__exportKind = "schematic";
+			var titleEl = document.getElementById("pageTitle");
+			if (titleEl) titleEl.textContent = title || "导出原理图 JSON";
+			if (subtitle) {
+				els.runtimeLabel.textContent = subtitle;
+			} else {
+				els.runtimeLabel.textContent = "只读导出 · 精简可靠 · 可复制/下载";
+			}
+			var kindHint = document.getElementById("kindHint");
+			if (kindHint) kindHint.textContent = "当前：原理图";
+			var pinLabel = document.querySelector("#sPins") && document.querySelector("#sPins").parentElement
+				? document.querySelector("#sPins").parentElement.querySelector(".l") : null;
+			var unLabel = document.querySelector("#sUnconn") && document.querySelector("#sUnconn").parentElement
+				? document.querySelector("#sUnconn").parentElement.querySelector(".l") : null;
+			if (pinLabel) pinLabel.textContent = "引脚";
+			if (unLabel) unLabel.textContent = "未接脚";
+		}
+
+
+		function setIdle(message) {
+			busy = false;
+			stopPoll();
+			setProgress(0, "就绪", false);
+			setStatus(message || "请选择「精简」或「完整」，然后点「开始导出」。", "");
+			setButtons();
+		}
+
+		function showResult(data) {
+			content = String(data.content || "");
+			filename = String(data.filename || ("schematic-review-" + getMode() + ".json"));
+			busy = false;
+			stopPoll();
+			els.preview.value = content;
+			els.fileHint.textContent = filename + " · " + formatBytes(content.length);
+			applySummary(data.summary || {});
+			setProgress(100, "完成", false);
+			var highlights = Array.isArray(data.highlights) ? data.highlights.filter(Boolean) : [];
+			var extra = highlights.length ? ("；" + highlights.slice(0, 2).join("；")) : "";
+			setStatus("导出完成，可复制或下载" + extra + "。", "ok");
+			setButtons();
+		}
+
+		function showError(message) {
+			busy = false;
+			stopPoll();
+			setProgress(0, "失败", false);
+			setStatus(String(message || "导出失败"), "error");
+			setButtons();
+		}
+
+		function applyProgress(data) {
+			if (!data) return;
+			if (data.runtime) {
+				els.runtimeLabel.textContent = "插件 v" + data.runtime + " · 读取当前原理图 → 生成结构化 JSON";
+			}
+			if (data.content) {
+				showResult(data);
+				return;
+			}
+			if (data.error && !data.busy) {
+				showError(data.error);
+				return;
+			}
+			if (data.busy) {
+				var p = Number(data.progress);
+				if (isNaN(p) || p < 1) p = 8;
+				setProgress(p, data.stage || "导出中…", data.indeterminate !== false);
+				if (data.stage) setStatus(data.stage, "busy");
+			}
+		}
+
+		function startPoll() {
+			stopPoll();
+			pollTimer = setInterval(function () {
+				if (!busy) return;
+				rpc("poll", {}).then(function (res) {
+					if (!busy) return;
+					if (res && typeof res === "object") applyProgress(res);
+				}).catch(function () {});
+			}, 400);
+		}
+
+		async function startGenerate() {
+			if (busy) return;
+			busy = true;
+			content = "";
+			filename = "";
+			els.preview.value = "";
+			els.fileHint.textContent = "生成中…";
+			applySummary({});
+			setProgress(5, "开始导出…", true);
+			setStatus("正在读取当前原理图并生成 JSON（" + (getMode() === "full" ? "完整" : "精简") + "）…", "busy");
+			setButtons();
+			startPoll();
+
+			try {
+				var res = await rpc("generate", { mode: getMode() });
+				if (res && res.content) {
+					showResult(res);
+					return;
+				}
+				// One more poll in case response shape differs
+				var snap = await rpc("poll", {});
+				if (snap && snap.content) {
+					showResult(snap);
+					return;
+				}
+				if (res && res.error) {
+					showError(res.error);
+					return;
+				}
+				if (snap && snap.error) {
+					showError(snap.error);
+					return;
+				}
+				showError("导出没有返回内容。请确认当前已打开原理图页后重试。");
+			} catch (err) {
+				showError(err && err.message ? err.message : String(err));
+			}
+		}
+
+		async function copyJson() {
+			if (!content) return;
+			try {
+				await navigator.clipboard.writeText(content);
+				setStatus("已复制到剪贴板。", "ok");
+			} catch (_) {
+				els.preview.focus();
+				els.preview.select();
+				setStatus("自动复制失败，请在预览框中按 Ctrl+C 手动复制。", "error");
+			}
+		}
+
+		function saveJson() {
+			if (!content) return;
+			try {
+				var blob = new Blob([content], { type: "application/json;charset=utf-8" });
+				var url = URL.createObjectURL(blob);
+				var a = document.createElement("a");
+				a.href = url;
+				a.download = filename || (((window.__exportKind === "pcb") ? "pcb-review-" : "schematic-review-") + getMode() + ".json");
+				document.body.appendChild(a);
+				a.click();
+				a.remove();
+				setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+				setStatus("已触发下载，可保存到本地后给 AI 或外部工具使用。", "ok");
+			} catch (err) {
+				// fallback: ask main to save
+				rpc("save", { text: content, filename: filename, mode: getMode() }).then(function () {
+					setStatus("已请求插件保存文件。", "ok");
+				}).catch(function () {
+					setStatus("下载失败，请改用「复制 JSON」。", "error");
+				});
+			}
+		}
+
+		// Mode radio UI
+		document.querySelectorAll('input[name="mode"]').forEach(function (input) {
+			input.addEventListener("change", function () {
+				setMode(getMode());
+			});
+		});
+		els.btnGenerate.addEventListener("click", function () { startGenerate(); });
+		els.btnCopy.addEventListener("click", function () { copyJson(); });
+		els.btnSave.addEventListener("click", function () { saveJson(); });
+
+		// Optional push messages from main
+		window.addEventListener("message", function (event) {
+			var data = event.data || {};
+			if (!data || data.source !== FROM_MAIN) return;
+			if (data.action === "result" && data.content) {
+				showResult(data);
+				return;
+			}
+			if (data.action === "progress" && busy) {
+				applyProgress(Object.assign({ busy: true }, data));
+				return;
+			}
+			if (data.action === "status" && data.level === "error") {
+				showError(data.message);
+				return;
+			}
+			if (data.action === "init") {
+				if (data.exportKind || data.title || data.subtitle) applyExportKind(data.exportKind, data.title, data.subtitle);
+				if (data.runtime && !data.subtitle) {
+					els.runtimeLabel.textContent = "插件 v" + data.runtime + " · 读取当前原理图 → 生成结构化 JSON";
+				} else if (data.runtime && data.subtitle) {
+					els.runtimeLabel.textContent = "插件 v" + data.runtime + " · " + data.subtitle;
+				}
+			}
+		});
+
+		// Boot: idle. User clicks 开始导出.
+		try {
+			var saved = localStorage.getItem(MODE_KEY);
+			if (saved === "lite" || saved === "full") setMode(saved);
+		} catch (_) {}
+
+		setIdle("就绪。选择模式后点「开始导出」。");
+		rpc("ready", {}).then(function (res) {
+			if (res && (res.exportKind || res.title || res.subtitle)) applyExportKind(res.exportKind, res.title, res.subtitle);
+			if (res && res.runtime) {
+				var kindWord = (res.exportKind === "pcb" || window.__exportKind === "pcb") ? "PCB" : "原理图";
+				els.runtimeLabel.textContent = res.subtitle
+					? ("插件 v" + res.runtime + " · " + res.subtitle)
+					: ("插件 v" + res.runtime + " · 读取当前原理图 → 生成结构化 JSON");
+			}
+			if (res && (res.defaultMode === "full" || res.defaultMode === "lite")) {
+				try {
+					var existing = localStorage.getItem(MODE_KEY);
+					if (existing !== "full" && existing !== "lite") setMode(res.defaultMode);
+				} catch (_) {
+					setMode(res.defaultMode);
+				}
+			}
+			// Keep idle. Do not auto-export.
+			if (!busy && !content) setIdle("就绪。选择模式后点「开始导出」。");
+		}).catch(function () {
+			setIdle("就绪。选择模式后点「开始导出」。");
+		});
+	</script>
+</body>
+</html>

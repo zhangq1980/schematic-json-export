@@ -1,0 +1,54 @@
+﻿{
+	"name": "schematic-json-export",
+	"uuid": "3b524069e79e4d3eb875876caf2fcce4",
+	"displayName": "原理图 JSON 导出",
+	"description": "一键导出当前原理图为结构化 JSON。精简/完整双模式，统计未接脚与问题，只读不改图，可离线使用。适合 AI 审图、网表核对与外部工具分析。",
+	"version": "0.1.1",
+	"publisher": "qzzq2002",
+	"author": "qzzq2002",
+	"license": "Apache-2.0",
+	"engines": {
+		"eda": "^3.0.0"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/zhangq1980/schematic-json-export"
+	},
+	"categories": "Schematic",
+	"keywords": [
+		"schematic",
+		"json",
+		"export",
+		"review",
+		"ai",
+		"netlist",
+		"offline",
+		"原理图",
+		"导出"
+	],
+	"images": {
+		"logo": "./images/logo.png"
+	},
+	"homepage": "https://github.com/zhangq1980/schematic-json-export",
+	"bugs": "https://github.com/zhangq1980/schematic-json-export/issues",
+	"activationEvents": {},
+	"entry": "./dist/index",
+	"dependentExtensions": {},
+	"headerMenus": {
+		"home": [],
+		"sch": [
+			{
+				"id": "schematic-json-export-menu",
+				"title": "原理图 JSON 导出",
+				"menuItems": [
+					{
+						"id": "exportSchematicReviewJson",
+						"title": "导出原理图 JSON",
+						"registerFn": "exportSchematicReviewJson"
+					}
+				]
+			}
+		],
+		"pcb": []
+	}
+}
